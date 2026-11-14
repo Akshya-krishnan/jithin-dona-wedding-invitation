@@ -1659,7 +1659,7 @@ img {
 }
 
 .wd-photo-groom { object-position: 62% 36%; }
-.wd-photo-bride { object-position: 60% 40%; }
+.wd-photo-bride { object-position: 50% 30%; }
 
 /* Slow drift instead of the float used for cut-outs */
 .wd-slide.active .wd-photo {
@@ -7363,3 +7363,64 @@ button, .wc-tap-prompt, .fin-btn, .game-btn, .game-side, .mem-card, .lb-nav { to
 .game-avatar img { object-fit: cover; object-position: 50% 30%; aspect-ratio: 1; }
 .game-best-avatars .game-avatar { width: 58px; height: 58px; }
 .game-best-avatars .game-avatar + .game-avatar { margin-left: -6px; }
+
+/* ===== Song mute button: floats in the corner of every page ===== */
+.music-toggle {
+  position: fixed;
+  bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.6rem));
+  right: max(0.9rem, env(safe-area-inset-right, 0px));
+  z-index: 1000;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 162, 74, 0.6);
+  background: rgba(255, 250, 242, 0.88);
+  color: #8a6a2a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(90, 60, 20, 0.18);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.music-toggle:active { transform: scale(0.92); }
+.music-toggle:focus-visible { outline: 2px solid #c9a24a; outline-offset: 3px; }
+.music-toggle svg { width: 22px; height: 22px; }
+.music-toggle .mt-x { display: none; }
+.music-toggle.is-muted { color: #a08a6a; }
+.music-toggle.is-muted .mt-waves { display: none; }
+.music-toggle.is-muted .mt-x { display: inline; }
+/* keep out of the way of the enlarged photo's close button */
+body:has(.mem-lightbox:not([hidden])) .music-toggle { display: none; }
+
+/* Shared scoreboard caption above the Jithin vs Dona bouquets */
+.game-result-last:empty { display: none; }
+.game-result-note {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: clamp(0.82rem, 3.2vw, 0.95rem);
+  color: #7a6448;
+  margin-bottom: 0.6rem;
+}
+
+/* Wedding details on the opened card: larger, darker and lifted above the light sheen */
+.inv-card.inside .inside-details { z-index: 4; }
+.inv-card.inside .inside-line {
+  color: #1c1e15;
+  font-weight: 700;
+  text-shadow: none;
+}
+.inv-card.inside .inside-reception { color: #2a2c22; }
+@media (orientation: portrait), (min-height: 521px) {
+  .inv-card.inside .inside-details { width: 76%; right: 6%; }
+  .inv-card.inside .inside-line { font-size: clamp(0.92rem, 4vw, 1.15rem); letter-spacing: 0.1em; line-height: 1.55; }
+  .inv-card.inside .inside-date { font-size: clamp(0.95rem, 4.2vw, 1.2rem); }
+  .inv-card.inside .inside-venue { font-size: clamp(1.02rem, 4.5vw, 1.3rem); letter-spacing: 0.05em; margin-top: 0.5rem; }
+  .inv-card.inside .inside-reception { font-size: clamp(0.9rem, 3.9vw, 1.1rem); letter-spacing: 0.02em; margin-top: 0.5rem; }
+}
+/* during the game the bottom is where the bouquet is dragged, so the speaker moves to the top-right */
+body:has(.game-playing) .music-toggle { bottom: auto; top: max(0.8rem, env(safe-area-inset-top, 0px)); }

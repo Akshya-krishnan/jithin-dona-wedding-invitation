@@ -6,10 +6,13 @@
  * 2. Pick a basket: Jithin's or Dona's.
  * 3. Game: hearts rain down; drag (or use the arrow keys) to move the basket and
  *    catch them. Each catch scores a point. The first heart that hits the ground
- *    ends the game. Best scores for each basket are remembered on the device.
+ *    ends the game. The best score for each bouquet is shared by every guest
+ *    (see api/scores.js), so the next person sees it and tries to beat it.
  */
 
 const STORAGE_KEY = 'jd-heart-catch-best';
+const SCORES_ENDPOINT = '/api/scores';
+const SCORES_REFRESH_MS = 20000;
 
 export class HeartCatchGame {
   constructor({ scrollContainer = null } = {}) {
@@ -38,6 +41,8 @@ export class HeartCatchGame {
     this.resultBride = document.getElementById('game-result-bride');
     this.rcrownGroom = document.getElementById('game-rcrown-groom');
     this.rcrownBride = document.getElementById('game-rcrown-bride');
+    this.resultNote = document.getElementById('game-result-note');
+    this.plays = 0;
     this.yesBtn = document.getElementById('game-yes');
     this.returnTimer = null;
 
@@ -57,6 +62,8 @@ export class HeartCatchGame {
 
     this.bindEvents();
     this.renderBest();
+    this.fetchShared();
+    setInterval(() => { if (!document.hidden && !this.running) this.fetchShared(); }, SCORES_REFRESH_MS);
     window.__heartGame = this; // handy for testing in the browser console
   }
 
@@ -81,6 +88,39 @@ export class HeartCatchGame {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.best)); } catch (e) {}
   }
 
+  /** Takes the shared board from the server (never lowers what is shown). */
+  applyBoard(board) {
+    if (!board || typeof board !== 'object') return;
+    this.best = {
+      groom: Math.max(Number(board.groom) || 0, this.shared ? 0 : this.best.groom),
+      bride: Math.max(Number(board.bride) || 0, this.shared ? 0 : this.best.bride)
+    };
+    this.plays = Number(board.plays) || 0;
+    this.shared = true;
+    this.saveBest();
+    if (!this.running) this.renderBest();
+  }
+
+  async fetchShared() {
+    try {
+      const res = await fetch(SCORES_ENDPOINT, { cache: 'no-store' });
+      if (!res.ok) return;
+      this.applyBoard(await res.json());
+    } catch (e) { /* offline or no API: keep the device's scores */ }
+  }
+
+  async submitScore(side, score) {
+    try {
+      const res = await fetch(SCORES_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side, score })
+      });
+      if (!res.ok) return;
+      this.applyBoard(await res.json());
+    } catch (e) { /* keep the local result */ }
+  }
+
   renderBest() {
     const pad = (n) => String(n).padStart(3, '0');
     if (this.bestGroomEl) this.bestGroomEl.textContent = pad(this.best.groom);
@@ -93,6 +133,11 @@ export class HeartCatchGame {
     if (this.resultBride) this.resultBride.textContent = pad(this.best.bride);
     if (this.rcrownGroom) this.rcrownGroom.classList.toggle('show', groomLeads);
     if (this.rcrownBride) this.rcrownBride.classList.toggle('show', brideLeads);
+    if (this.resultNote) {
+      this.resultNote.textContent = this.shared
+        ? `Best bouquets by all our guests${this.plays ? ` · ${this.plays} game${this.plays === 1 ? '' : 's'} played` : ''}. Can you beat them?`
+        : 'Best bouquets so far. Can you beat them?';
+    }
     if (this.result && (this.best.groom || this.best.bride)) this.result.hidden = false;
   }
 
@@ -544,6 +589,7 @@ export class HeartCatchGame {
       this.saveBest();
     }
     this.renderBest();
+    this.submitScore(this.side, this.score);
 
     const name = this.side === 'bride' ? 'Dona' : 'Jithin';
     const s = this.score;

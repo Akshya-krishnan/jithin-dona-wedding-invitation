@@ -7,9 +7,7 @@
  * 2. A tap dissolves the painting into the verse page: corner leaves grow in, the
  *    cross and Matthew 19:6 fade up, the bottom foliage rises and keeps swaying.
  *    The vinyl record on that page plays / pauses the song.
- * 3. "Continue" starts the song (if not already playing) and reveals the engagement
- *    ceremony invitation: the artwork sharpens into view and the text is lettered in.
- * 4. "Wedding Ceremony Invitation" opens the wedding slides: the groom, then the bride,
+ * 3. "Continue" starts the song (if not already playing) and opens the wedding slides: the groom, then the bride,
  *    then the couple with greetings, date and venue ("Next" or a tap advances).
  *    Scrolling down on the couple slide reveals the memories gallery.
  */
@@ -491,10 +489,8 @@ export class IntroExperience {
     }
     this.hideStage(this.verseStage, false);
 
-    if (this.nextStage) {
-      this.showStage(this.nextStage);
-    }
-    window.dispatchEvent(new CustomEvent('nextPageShown'));
+    // No engagement page any more: the verse page leads straight to the wedding slides
+    this.showWeddingPage();
   }
 
   showStage(stage) {

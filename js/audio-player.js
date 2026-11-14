@@ -4,17 +4,21 @@
  *
  * Browsers only allow sound after the guest has touched the page, so the player
  * tries to start immediately and, if refused, starts on the very first touch,
- * tap, scroll or key press anywhere. It never shows any controls.
+ * tap, scroll or key press anywhere. A small speaker button in the corner of every
+ * page mutes / unmutes the song (the choice is remembered on the device).
  */
 
 const TRACK = '/assets/audio/love-never-fails.mp3';
 const VOLUME = 0.85;
+const MUTE_KEY = 'jd-music-muted';
 
 export class BackgroundMusic {
   constructor() {
     this.isPlaying = false;
     this.fadeTimer = null;
     this.audioEl = this.createTrack();
+    try { this.audioEl.muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+    this.muteBtn = this.createMuteButton();
     this.autoStart();
   }
 
@@ -34,6 +38,43 @@ export class BackgroundMusic {
     });
     (document.body || document.documentElement).appendChild(audio);
     return audio;
+  }
+
+  /** Floating speaker button, shown on every page. */
+  createMuteButton() {
+    let btn = document.getElementById('music-toggle');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'music-toggle';
+      btn.className = 'music-toggle';
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>' +
+        '<g class="mt-waves" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></g>' +
+        '<g class="mt-x" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g></svg>';
+      (document.body || document.documentElement).appendChild(btn);
+    }
+    // keep taps on the button from also advancing the page underneath
+    ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach((ev) => btn.addEventListener(ev, (e) => e.stopPropagation()));
+    btn.addEventListener('click', () => this.setMuted(!this.audioEl.muted));
+    this.renderMute(btn);
+    return btn;
+  }
+
+  setMuted(muted) {
+    this.audioEl.muted = muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
+    if (!muted && !this.isPlaying) this.play();
+    this.renderMute(this.muteBtn);
+  }
+
+  renderMute(btn) {
+    if (!btn) return;
+    const muted = this.audioEl.muted;
+    btn.classList.toggle('is-muted', muted);
+    btn.setAttribute('aria-pressed', String(muted));
+    btn.setAttribute('aria-label', muted ? 'Unmute the song' : 'Mute the song');
+    btn.title = muted ? 'Unmute the song' : 'Mute the song';
   }
 
   fadeTo(target, seconds) {

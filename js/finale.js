@@ -6,13 +6,14 @@
  */
 
 /**
- * Shared wishes store. Leave empty to keep wishes on each guest's own device.
- * To let every guest see everyone's wishes, point this at a tiny web endpoint that
- * answers GET with a JSON array of {name, message, at} and accepts POST of one such
- * object (a Google Apps Script web app bound to a Google Sheet works well).
+ * Shared wishes store (see api/wishes.js): every guest sees everyone's wishes.
+ * If it can't be reached (e.g. local dev without the API), wishes stay on the device
+ * and are sent the next time the page opens.
  */
-const WISHES_ENDPOINT = '';
+const WISHES_ENDPOINT = '/api/wishes';
 const WISHES_KEY = 'jd-wishes';
+const PENDING_KEY = 'jd-wishes-pending';
+const REFRESH_MS = 20000;
 
 export class Finale {
   constructor({ scrollContainer = null } = {}) {
@@ -124,6 +125,9 @@ export class Finale {
     });
 
     this.loadWishes();
+    // keep the wall fresh while the guest is reading it
+    setInterval(() => { if (!document.hidden) this.loadWishes(); }, REFRESH_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.loadWishes(); });
   }
 
   setStatus(text, ok = true) {
@@ -133,33 +137,66 @@ export class Finale {
     this.status.classList.toggle('err', !ok);
   }
 
-  /* Storage: the shared store when configured, otherwise this device only */
-  readLocal() {
-    try { return JSON.parse(localStorage.getItem(WISHES_KEY) || '[]'); } catch (e) { return []; }
+  /* Storage: the shared store, with this device as a fallback */
+  readLocal(key = WISHES_KEY) {
+    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
   }
 
-  writeLocal(list) {
-    try { localStorage.setItem(WISHES_KEY, JSON.stringify(list.slice(0, 300))); } catch (e) {}
+  writeLocal(list, key = WISHES_KEY) {
+    try { localStorage.setItem(key, JSON.stringify(list.slice(0, 300))); } catch (e) {}
+  }
+
+  clean(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter((w) => w && typeof w.message === 'string' && w.message.trim())
+      .map((w) => ({ name: String(w.name || 'A well-wisher').slice(0, 60), message: String(w.message).slice(0, 500), at: Number(w.at) || Date.now() }))
+      .sort((x, y) => y.at - x.at);
+  }
+
+  /** Sends one wish to the shared wall; resolves true when it was saved. */
+  async sendWish(wish) {
+    try {
+      const res = await fetch(WISHES_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: wish.name, message: wish.message })
+      });
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
   }
 
   async loadWishes() {
-    this.wishes = this.readLocal();
-    this.renderWall();
-    if (!WISHES_ENDPOINT) return;
+    if (this.loading) return;
+    this.loading = true;
+    if (!this.wishes.length) {
+      this.wishes = this.readLocal();
+      this.renderWall();
+    }
     try {
+      // first deliver anything posted while the shared wall was unreachable
+      const pending = this.readLocal(PENDING_KEY);
+      if (pending.length) {
+        const left = [];
+        for (const w of pending) if (!(await this.sendWish(w))) left.push(w);
+        this.writeLocal(left, PENDING_KEY);
+      }
+
       const res = await fetch(WISHES_ENDPOINT, { method: 'GET', cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
       const remote = await res.json();
-      if (Array.isArray(remote)) {
-        this.wishes = remote
-          .filter((w) => w && typeof w.message === 'string' && w.message.trim())
-          .map((w) => ({ name: String(w.name || 'A well-wisher').slice(0, 60), message: String(w.message).slice(0, 500), at: Number(w.at) || Date.now() }))
-          .sort((x, y) => y.at - x.at);
-        this.writeLocal(this.wishes);
-        this.renderWall();
-      }
+      if (!Array.isArray(remote)) throw new Error('bad data');
+      const stillPending = this.readLocal(PENDING_KEY);
+      const next = this.clean(remote.concat(stillPending));
+      const changed = next.length !== this.wishes.length || (next[0] && this.wishes[0] && next[0].at !== this.wishes[0].at);
+      this.wishes = next;
+      this.writeLocal(this.wishes);
+      if (changed) this.renderWall();
     } catch (e) {
       // keep whatever this device remembers
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -181,17 +218,9 @@ export class Finale {
     this.setStatus('Thank you! Your wishes are on the wall ♥');
     this.burstHearts();
 
-    if (WISHES_ENDPOINT) {
-      try {
-        await fetch(WISHES_ENDPOINT, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(wish)
-        });
-      } catch (e) {
-        this.setStatus('Saved on this phone. It will reach the shared wall when you are back online.', true);
-      }
+    if (!(await this.sendWish(wish))) {
+      this.writeLocal(this.readLocal(PENDING_KEY).concat([wish]), PENDING_KEY);
+      this.setStatus("Saved on this phone. It will reach everyone's wall when you are back online ♥", true);
     }
   }
 
