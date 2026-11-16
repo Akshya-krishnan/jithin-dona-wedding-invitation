@@ -7,6 +7,7 @@ import { BackgroundMusic } from './audio-player.js';
 import { IntroExperience } from './intro-experience.js';
 import { HeartCatchGame } from './heart-game.js';
 import { Finale } from './finale.js';
+import { MemorySketch } from './memory-sketch.js';
 
 // Phones resize the viewport as the browser bar slides in and out, which reflows and
 // stutters every page. Keep the layout at the height of the initial viewport, only
@@ -28,5 +29,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const coupleSlide = document.querySelector('#wedding-slides .wd-slide-couple');
   new HeartCatchGame({ scrollContainer: coupleSlide });
   new Finale({ scrollContainer: coupleSlide });
+  new MemorySketch({ scrollContainer: coupleSlide });
   console.log('Jithin & Dona invitation loaded');
 });

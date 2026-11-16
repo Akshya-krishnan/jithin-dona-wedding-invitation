@@ -6,11 +6,13 @@
  * 2. Pick a basket: Jithin's or Dona's.
  * 3. Game: hearts rain down; drag (or use the arrow keys) to move the basket and
  *    catch them. Each catch scores a point. The first heart that hits the ground
- *    ends the game. The best score for each bouquet is shared by every guest
- *    (see api/scores.js), so the next person sees it and tries to beat it.
+ *    ends the game. Team play: every guest picks Jithin or Dona and the roses
+ *    they catch are added to that side's running total, shared by all guests
+ *    (see api/scores.js). The next guest sees the current standings and picks
+ *    whom to help win.
  */
 
-const STORAGE_KEY = 'jd-heart-catch-best';
+const STORAGE_KEY = 'jd-heart-catch-teams';
 const SCORES_ENDPOINT = '/api/scores';
 const SCORES_REFRESH_MS = 20000;
 
@@ -42,7 +44,7 @@ export class HeartCatchGame {
     this.rcrownGroom = document.getElementById('game-rcrown-groom');
     this.rcrownBride = document.getElementById('game-rcrown-bride');
     this.resultNote = document.getElementById('game-result-note');
-    this.plays = 0;
+    this.players = { groom: 0, bride: 0 };
     this.yesBtn = document.getElementById('game-yes');
     this.returnTimer = null;
 
@@ -74,10 +76,12 @@ export class HeartCatchGame {
     return img;
   }
 
+  /** Team totals (this.best) and player counts, last known on this device. */
   loadBest() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
+      this.players = { groom: Number(parsed.groomPlayers) || 0, bride: Number(parsed.bridePlayers) || 0 };
       return { groom: Number(parsed.groom) || 0, bride: Number(parsed.bride) || 0 };
     } catch (e) {
       return { groom: 0, bride: 0 };
@@ -85,17 +89,15 @@ export class HeartCatchGame {
   }
 
   saveBest() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.best)); } catch (e) {}
+    const data = { ...this.best, groomPlayers: this.players.groom, bridePlayers: this.players.bride };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
   }
 
-  /** Takes the shared board from the server (never lowers what is shown). */
+  /** Takes the shared team board from the server: it is the same for every guest. */
   applyBoard(board) {
     if (!board || typeof board !== 'object') return;
-    this.best = {
-      groom: Math.max(Number(board.groom) || 0, this.shared ? 0 : this.best.groom),
-      bride: Math.max(Number(board.bride) || 0, this.shared ? 0 : this.best.bride)
-    };
-    this.plays = Number(board.plays) || 0;
+    this.best = { groom: Number(board.groom) || 0, bride: Number(board.bride) || 0 };
+    this.players = { groom: Number(board.groomPlayers) || 0, bride: Number(board.bridePlayers) || 0 };
     this.shared = true;
     this.saveBest();
     if (!this.running) this.renderBest();
@@ -134,11 +136,15 @@ export class HeartCatchGame {
     if (this.rcrownGroom) this.rcrownGroom.classList.toggle('show', groomLeads);
     if (this.rcrownBride) this.rcrownBride.classList.toggle('show', brideLeads);
     if (this.resultNote) {
-      this.resultNote.textContent = this.shared
-        ? `Best bouquets by all our guests${this.plays ? ` · ${this.plays} game${this.plays === 1 ? '' : 's'} played` : ''}. Can you beat them?`
-        : 'Best bouquets so far. Can you beat them?';
+      const ppl = (n) => `${n} guest${n === 1 ? '' : 's'}`;
+      const g = this.best.groom;
+      const b = this.best.bride;
+      const lead = g === b ? "It's a tie!" : g > b ? 'Team Jithin is winning!' : 'Team Dona is winning!';
+      this.resultNote.textContent = (this.players.groom || this.players.bride)
+        ? `Roses gathered by everyone: ${ppl(this.players.groom)} played for Jithin, ${ppl(this.players.bride)} for Dona. ${lead} Whom will you help?`
+        : `Roses gathered by everyone so far. ${lead} Whom will you help?`;
     }
-    if (this.result && (this.best.groom || this.best.bride)) this.result.hidden = false;
+    if (this.result && (this.best.groom || this.best.bride || this.players.groom || this.players.bride)) this.result.hidden = false;
   }
 
   /** After a round: back to the question page, with the points shown there. */
@@ -153,7 +159,7 @@ export class HeartCatchGame {
     this.lockScroll(false);
     if (lastScore !== null && this.resultLast) {
       const name = this.side === 'bride' ? 'Dona' : 'Jithin';
-      this.resultLast.textContent = `Your last bouquet: ${lastScore} rose${lastScore === 1 ? '' : 's'} for ${name}`;
+      this.resultLast.textContent = `You added ${lastScore} rose${lastScore === 1 ? '' : 's'} to Team ${name}`;
       if (this.result) this.result.hidden = false;
       if (this.yesBtn) this.yesBtn.textContent = 'Play again! ♥';
     }
@@ -584,10 +590,10 @@ export class HeartCatchGame {
     this.running = false;
     this.overSince = Date.now();
     cancelAnimationFrame(this.raf);
-    if (this.score > this.best[this.side]) {
-      this.best[this.side] = this.score;
-      this.saveBest();
-    }
+    // add this round to the chosen team (the server's reply then replaces it with everyone's totals)
+    this.best[this.side] += this.score;
+    this.players[this.side] += 1;
+    this.saveBest();
     this.renderBest();
     this.submitScore(this.side, this.score);
 

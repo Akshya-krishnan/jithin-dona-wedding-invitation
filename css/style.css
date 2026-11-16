@@ -7424,3 +7424,119 @@ body:has(.mem-lightbox:not([hidden])) .music-toggle { display: none; }
 }
 /* during the game the bottom is where the bouquet is dragged, so the speaker moves to the top-right */
 body:has(.game-playing) .music-toggle { bottom: auto; top: max(0.8rem, env(safe-area-inset-top, 0px)); }
+
+/* ==========================================================================
+   ONE BACKGROUND COLOUR FOR EVERY PAGE
+   Every page sits on the same warm paper cream (--paper). Each page keeps its
+   own decorations (leaves, hearts, polaroids, pampas...), only the colour of
+   the background is unified.
+   ========================================================================== */
+.page-stack,
+.watercolor-intro-stage,
+.verse-intro-stage,
+.wedding-stage,
+.wedding-stage.at-end,
+.wd-slide-couple .wd-slide-inner.env-scene,
+.wd-final,
+.wd-video,
+.wd-game { background: var(--paper) !important; }
+
+/* groom & bride: the drifting colour washes tinted the page peach/pink; keep them as a faint cream glow */
+.wd-bg-wash-1 { background: radial-gradient(circle, rgba(255, 249, 240, 0.7) 0%, rgba(253, 240, 228, 0) 62%) !important; }
+.wd-bg-wash-2 { background: radial-gradient(circle, rgba(250, 232, 210, 0.5) 0%, rgba(253, 240, 228, 0) 62%) !important; }
+.wd-bg-wash-3 { background: radial-gradient(circle, rgba(255, 249, 240, 0.6) 0%, rgba(253, 240, 228, 0) 62%) !important; }
+
+/* memories scrapbook page: same paper, soft light instead of tan */
+.sb-page {
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 252, 246, 0.6), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(201, 162, 74, 0.08), transparent 55%),
+    var(--paper) !important;
+}
+
+/* wedding card: the embossed pampas artwork keeps its texture, recoloured to the same cream */
+.inv-card,
+.inv-card.inside { background: var(--paper) !important; }
+.inside-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  mix-blend-mode: color;
+}
+.inside-art { filter: brightness(1.3); }
+.inside-shade { opacity: 0.35; }
+
+/* remaining tints: game glows, video sun, wishes box, paper grain */
+.game-glow-1, .game-glow-2 { background: radial-gradient(circle, rgba(255, 250, 242, 0.7) 0%, rgba(253, 240, 228, 0) 62%) !important; }
+.vid-sun { background: radial-gradient(circle, rgba(255, 250, 242, 0.7) 0%, rgba(253, 240, 228, 0) 62%) !important; }
+.vid-glow { background: none !important; }
+.fin-greet { background: var(--paper) !important; }
+.greet-form { background: rgba(255, 252, 247, 0.9) !important; }
+.wd-bg-grain, .sb-grain { opacity: 0.06 !important; }
+
+/* ===== Memories: empty cards the guest taps to draw, one pencil at a time ===== */
+.mem-card .sk-cover {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  box-sizing: border-box;
+  text-align: center;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 22px, rgba(150, 130, 100, 0.08) 22px 23px),
+    #fcf6ec;
+  outline: 1.5px dashed rgba(150, 120, 80, 0.45);
+  outline-offset: -8px;
+  cursor: pointer;
+}
+.mem-card .sk-cover-text {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: clamp(0.9rem, 3.8vw, 1.15rem);
+  line-height: 1.15;
+  color: #5b4a3a;
+}
+.mem-card .sk-cover-dots { display: flex; gap: 5px; }
+.mem-card .sk-cover-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c9a24a;
+  opacity: 0.35;
+  animation: skDot 1.4s ease-in-out infinite;
+}
+.mem-card .sk-cover-dots i:nth-child(2) { animation-delay: 0.2s; }
+.mem-card .sk-cover-dots i:nth-child(3) { animation-delay: 0.4s; }
+.mem-card.sk-queued .sk-cover-text::after { content: ' · next!'; color: #c9566f; }
+@keyframes skDot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+.mem-card .sk-canvas {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 1.3s ease;
+}
+.mem-card.sk-colouring .sk-canvas { opacity: 0; }
+.mem-card .sk-pencil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 50px;
+  height: 50px;
+  margin: -38px 0 0 -12px;   /* the pencil's tip sits on the drawing point */
+  pointer-events: none;
+  filter: drop-shadow(2px 3px 2px rgba(60, 40, 20, 0.3));
+  will-change: transform;
+}
+.mem-card .sk-pencil svg { width: 100%; height: 100%; display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .mem-card .sk-cover-dots i { animation: none; }
+}
+/* the big first card has a note pinned over its lower half: keep its prompt in the free top area */
+.mem-card.sb-p1 .sk-cover { justify-content: flex-start; padding-top: 14%; }

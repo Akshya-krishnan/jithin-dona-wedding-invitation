@@ -1,26 +1,24 @@
 /**
- * Shared rose-gathering scoreboard: every guest sees the best bouquet made for
- * Jithin and for Dona so far, and tries to beat it.
- *   GET  /api/scores                    → { groom, bride, plays }
- *   POST /api/scores { side, score }    → the updated board
+ * Shared team scoreboard for the rose game. Every guest picks a side (Jithin or
+ * Dona) and the roses they catch are added to that side's running total, so the
+ * next guest sees the current standings and chooses whom to help.
+ *   GET  /api/scores                  → { groom, bride, groomPlayers, bridePlayers }
+ *   POST /api/scores { side, score }  → the updated board
  */
 import { redis, redisConfigured, readBody, send } from './_redis.js';
 
-const KEY = 'jd:scores';
-const MAX_SCORE = 999;
-
-// Keep the higher of the stored and the new score, atomically.
-const KEEP_MAX = `
-local cur = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
-local new = tonumber(ARGV[2])
-if new > cur then redis.call('HSET', KEYS[1], ARGV[1], new) end
-redis.call('HINCRBY', KEYS[1], 'plays', 1)
-return redis.call('HGETALL', KEYS[1])`;
+const KEY = 'jd:teams';
+const MAX_SCORE = 500; // one round can't realistically go beyond this
 
 function toBoard(flat) {
   const map = {};
   for (let i = 0; flat && i < flat.length; i += 2) map[flat[i]] = Number(flat[i + 1]) || 0;
-  return { groom: map.groom || 0, bride: map.bride || 0, plays: map.plays || 0 };
+  return {
+    groom: map.groom || 0,
+    bride: map.bride || 0,
+    groomPlayers: map.groomPlayers || 0,
+    bridePlayers: map.bridePlayers || 0
+  };
 }
 
 export default async function handler(req, res) {
@@ -39,7 +37,11 @@ export default async function handler(req, res) {
       if (!side || !Number.isFinite(score) || score < 0 || score > MAX_SCORE) {
         return send(res, 400, { error: 'Invalid score' });
       }
-      const [flat] = await redis(['EVAL', KEEP_MAX, 1, KEY, side, score]);
+      const [, , flat] = await redis(
+        ['HINCRBY', KEY, side, score],
+        ['HINCRBY', KEY, `${side}Players`, 1],
+        ['HGETALL', KEY]
+      );
       return send(res, 200, toBoard(flat));
     }
 
