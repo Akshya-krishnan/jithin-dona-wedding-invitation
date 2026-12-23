@@ -6,14 +6,18 @@
  */
 
 /**
- * Shared wishes store (see api/wishes.js): every guest sees everyone's wishes.
- * If it can't be reached (e.g. local dev without the API), wishes stay on the device
- * and are sent the next time the page opens.
+ * Shared wishes store: one wall for all three invitations (engagement, engagement &
+ * wedding, wedding), kept by the jithin-dona-bigday-invitation server. A wish posted on
+ * any of them shows on all three. Local dev uses this project's own /api/wishes.
+ * If it can't be reached, wishes stay on the device and are sent the next time the page opens.
  */
-const WISHES_ENDPOINT = '/api/wishes';
+const SHARED_WISHES = 'https://jithin-dona-bigday-invitation.upgrowa.com/api/wishes';
+const WISHES_ENDPOINT = /(^|\.)upgrowa\.com$/.test(location.hostname) ? SHARED_WISHES : '/api/wishes';
+const FULL_RELOAD_MS = 5 * 60 * 1000;   // re-read the whole wall now and then (picks up removed wishes)
+const SHOW_MAX = 10000;                 // wishes shown on the wall
 const WISHES_KEY = 'jd-wishes';
 const PENDING_KEY = 'jd-wishes-pending';
-const REFRESH_MS = 20000;
+const REFRESH_MS = 5000;   // how often the wall checks for new wishes from other guests
 
 export class Finale {
   constructor({ scrollContainer = null } = {}) {
@@ -128,6 +132,10 @@ export class Finale {
     // keep the wall fresh while the guest is reading it
     setInterval(() => { if (!document.hidden) this.loadWishes(); }, REFRESH_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.loadWishes(); });
+    // and straight away whenever the guest scrolls to the wishes
+    if (this.wall && 'IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) this.loadWishes(); }, { root: this.scrollContainer, threshold: 0.1 }).observe(this.wall);
+    }
   }
 
   setStatus(text, ok = true) {
@@ -183,12 +191,18 @@ export class Finale {
         this.writeLocal(left, PENDING_KEY);
       }
 
-      const res = await fetch(WISHES_ENDPOINT, { method: 'GET', cache: 'no-store' });
+      // the whole wall on the first load (and every few minutes); in between only newer wishes
+      const full = !this.serverWishes || Date.now() - this.lastFull > FULL_RELOAD_MS;
+      const url = full ? WISHES_ENDPOINT : `${WISHES_ENDPOINT}?since=${this.lastAt}`;
+      const res = await fetch(url, { method: 'GET', cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
       const remote = await res.json();
       if (!Array.isArray(remote)) throw new Error('bad data');
+      if (full) { this.serverWishes = remote; this.lastFull = Date.now(); }
+      else this.serverWishes = remote.filter((w) => Number(w.at) > this.lastAt).concat(this.serverWishes);
+      this.lastAt = this.serverWishes.reduce((m, w) => Math.max(m, Number(w.at) || 0), this.lastAt || 0);
       const stillPending = this.readLocal(PENDING_KEY);
-      const next = this.clean(remote.concat(stillPending));
+      const next = this.clean(this.serverWishes.concat(stillPending));
       const changed = next.length !== this.wishes.length || (next[0] && this.wishes[0] && next[0].at !== this.wishes[0].at);
       this.wishes = next;
       this.writeLocal(this.wishes);
@@ -227,7 +241,7 @@ export class Finale {
   renderWall(fresh = null) {
     if (!this.wallList) return;
     this.wallList.innerHTML = '';
-    this.wishes.slice(0, 100).forEach((w, i) => {
+    this.wishes.slice(0, SHOW_MAX).forEach((w, i) => {
       const li = document.createElement('li');
       li.className = 'greet-card' + (fresh && w === fresh ? ' is-new' : '');
       li.style.setProperty('--tilt', `${((i % 3) - 1) * 1.2}deg`);
