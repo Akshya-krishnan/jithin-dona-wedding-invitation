@@ -8,12 +8,14 @@
  *    catch them. Each catch scores a point. The first heart that hits the ground
  *    ends the game. Team play: every guest picks Jithin or Dona and the roses
  *    they catch are added to that side's running total, shared by all guests
- *    (see api/scores.js). The next guest sees the current standings and picks
- *    whom to help win.
+ *    (one scoreboard shared with the jithin-dona-bigday-invitation game, kept by
+ *    that site's server; local dev uses this project's own /api/scores).
+ *    The next guest sees the current standings and picks whom to help win.
  */
 
 const STORAGE_KEY = 'jd-heart-catch-teams';
-const SCORES_ENDPOINT = '/api/scores';
+const SHARED_SCORES = 'https://jithin-dona-bigday-invitation.upgrowa.com/api/scores';
+const SCORES_ENDPOINT = /(^|\.)upgrowa\.com$/.test(location.hostname) ? SHARED_SCORES : '/api/scores';
 const SCORES_REFRESH_MS = 5000;   // how often the board checks for other guests' games
 
 export class HeartCatchGame {
