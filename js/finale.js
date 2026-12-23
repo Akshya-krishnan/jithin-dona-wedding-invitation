@@ -107,6 +107,7 @@ export class Finale {
     this.wallEmpty = document.getElementById('greet-wall-empty');
     this.wallCount = document.getElementById('greet-wall-count');
     this.wishes = [];
+    this.setupCarousel();
 
     const stop = (e) => e.stopPropagation();
     this.form.addEventListener('click', stop);
@@ -244,7 +245,7 @@ export class Finale {
     this.wishes.slice(0, SHOW_MAX).forEach((w, i) => {
       const li = document.createElement('li');
       li.className = 'greet-card' + (fresh && w === fresh ? ' is-new' : '');
-      li.style.setProperty('--tilt', `${((i % 3) - 1) * 1.2}deg`);
+      li.setAttribute('aria-label', `Wish ${i + 1} of ${Math.min(this.wishes.length, SHOW_MAX)}`);
       const msg = document.createElement('p');
       msg.className = 'greet-card-msg';
       msg.textContent = w.message;
@@ -261,6 +262,74 @@ export class Finale {
     });
     if (this.wallEmpty) this.wallEmpty.hidden = this.wishes.length > 0;
     if (this.wallCount) this.wallCount.textContent = String(this.wishes.length);
+
+    // keep the guest on the wish they were reading, or jump to a freshly posted one
+    const total = this.wallList.children.length;
+    if (fresh) this.cardIndex = 0;
+    this.cardIndex = Math.min(this.cardIndex || 0, Math.max(0, total - 1));
+    if (this.wallDots) {
+      this.wallDots.innerHTML = '';
+      const dots = Math.min(total, 10);
+      for (let d = 0; d < dots; d++) this.wallDots.appendChild(document.createElement('span'));
+    }
+    if (this.wallNav) this.wallNav.hidden = total < 2;
+    this.goToCard(this.cardIndex, false);
+  }
+
+  /* --------------------------------------------------------- wishes carousel */
+  setupCarousel() {
+    this.wallNav = document.getElementById('greet-wall-nav');
+    this.wallPos = document.getElementById('greet-wall-pos');
+    this.wallDots = document.getElementById('greet-wall-dots');
+    this.wallPrev = document.getElementById('greet-wall-prev');
+    this.wallNext = document.getElementById('greet-wall-next');
+    this.cardIndex = 0;
+    if (!this.wallList) return;
+
+    if (this.wallPrev) this.wallPrev.addEventListener('click', (e) => { e.stopPropagation(); this.goToCard(this.cardIndex - 1); });
+    if (this.wallNext) this.wallNext.addEventListener('click', (e) => { e.stopPropagation(); this.goToCard(this.cardIndex + 1); });
+
+    // swiping must not reach the page's own tap/swipe handlers
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach((ev) =>
+      this.wallList.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+
+    let raf = 0;
+    this.wallList.addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const cards = this.wallList.children;
+        if (!cards.length) return;
+        const step = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
+        const i = Math.round(this.wallList.scrollLeft / step);
+        if (i !== this.cardIndex) { this.cardIndex = i; this.markCard(); }
+      });
+    }, { passive: true });
+  }
+
+  goToCard(i, smooth = true) {
+    if (!this.wallList) return;
+    const cards = this.wallList.children;
+    if (!cards.length) { this.markCard(); return; }
+    this.cardIndex = Math.max(0, Math.min(i, cards.length - 1));
+    const left = cards[this.cardIndex].offsetLeft - cards[0].offsetLeft;
+    this.wallList.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    this.markCard();
+  }
+
+  markCard() {
+    const cards = this.wallList ? this.wallList.children : [];
+    const total = cards.length;
+    const i = this.cardIndex;
+    Array.from(cards).forEach((c, n) => c.classList.toggle('is-current', n === i));
+    if (this.wallPos) this.wallPos.textContent = total ? `${i + 1} / ${total}` : '';
+    if (this.wallPrev) this.wallPrev.disabled = i <= 0;
+    if (this.wallNext) this.wallNext.disabled = i >= total - 1;
+    if (this.wallDots) {
+      const dots = this.wallDots.children;
+      // with more than 10 wishes the dots show roughly where you are
+      const on = total > dots.length ? Math.round((i / Math.max(1, total - 1)) * (dots.length - 1)) : i;
+      Array.from(dots).forEach((d, n) => d.classList.toggle('on', n === on));
+    }
   }
 
   timeAgo(at) {

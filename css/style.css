@@ -5032,23 +5032,120 @@ img {
   display: none;
 }
 
+/* Swipe carousel: one wish at a time, the next one peeking in */
+/* the wall may shrink to its column; the long row of cards scrolls inside it */
+.greet-wall {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .greet-wall-list {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: 0 -0.4rem;
+  padding: 0.5rem 0.4rem 1.4rem 0.9rem;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   gap: 0.8rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 0.9rem;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+}
+
+.greet-wall-list::-webkit-scrollbar {
+  display: none;
 }
 
 .greet-card {
   position: relative;
+  flex: 0 0 84%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 9rem;
   background: linear-gradient(180deg, #fffafb 0%, #fff0f3 100%);
   border: 1px solid rgba(201, 86, 111, 0.35);
   border-radius: 16px;
-  padding: 0.9rem 1rem 0.8rem 1.2rem;
+  padding: 1rem 1rem 0.8rem 1.3rem;
   box-shadow: 0 8px 20px rgba(160, 60, 90, 0.12);
-  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.35s ease, opacity 0.35s ease;
+  transform: scale(0.94);
+  opacity: 0.7;
+}
+
+.greet-card.is-current {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.greet-wall-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.1rem;
+}
+
+.greet-wall-nav[hidden] {
+  display: none;
+}
+
+.greet-wall-arrow {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 86, 111, 0.45);
+  background: #fff6f8;
+  color: #b24a63;
+  font-size: 1.4rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(160, 60, 90, 0.12);
+}
+
+.greet-wall-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.greet-wall-pos {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: #a8647a;
+  min-width: 4em;
+  text-align: center;
+}
+
+.greet-wall-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 0.6rem;
+}
+
+.greet-wall-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(201, 86, 111, 0.3);
+  transition: background 0.3s ease, width 0.3s ease;
+}
+
+.greet-wall-dots span.on {
+  width: 16px;
+  border-radius: 3px;
+  background: #e8475f;
 }
 
 .greet-card::before {
@@ -5080,6 +5177,9 @@ img {
   margin: 0 0 0.4rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .greet-card-who {
@@ -5103,8 +5203,8 @@ img {
 }
 
 @keyframes greetCardIn {
-  from { opacity: 0; transform: translateY(-14px) scale(0.96) rotate(var(--tilt, 0deg)); }
-  to   { opacity: 1; transform: translateY(0) scale(1) rotate(var(--tilt, 0deg)); }
+  from { opacity: 0; transform: translateX(-24px) scale(0.94); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 /* ==========================================================================
