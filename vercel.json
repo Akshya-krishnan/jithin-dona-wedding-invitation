@@ -1,0 +1,5 @@
+{
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://jithin-dona-wedding.upgrowa.com/$1", "permanent": true }
+  ]
+}

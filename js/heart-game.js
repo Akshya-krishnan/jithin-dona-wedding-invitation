@@ -14,7 +14,7 @@
 
 const STORAGE_KEY = 'jd-heart-catch-teams';
 const SCORES_ENDPOINT = '/api/scores';
-const SCORES_REFRESH_MS = 20000;
+const SCORES_REFRESH_MS = 5000;   // how often the board checks for other guests' games
 
 export class HeartCatchGame {
   constructor({ scrollContainer = null } = {}) {
@@ -66,6 +66,11 @@ export class HeartCatchGame {
     this.renderBest();
     this.fetchShared();
     setInterval(() => { if (!document.hidden && !this.running) this.fetchShared(); }, SCORES_REFRESH_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !this.running) this.fetchShared(); });
+    // and straight away whenever the guest scrolls to the game
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting) && !this.running) this.fetchShared(); }, { root: scrollContainer, threshold: 0.1 }).observe(this.section);
+    }
     window.__heartGame = this; // handy for testing in the browser console
   }
 
